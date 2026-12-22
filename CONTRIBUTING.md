@@ -21,7 +21,7 @@ commit rather than your own. Your pull request is closed with a note
 crediting you when the change lands. Keep changes focused — a small pull
 request with a clear rationale is much easier to take than a large one.
 
-Contributing a translation? See [Translating Trobar](https://missing-foss.github.io/trobar-server/project/translations/).
+Contributing a translation? See [Translating Trobar](https://missing-foss.org/trobar-server/project/translations/).
 
 ## Local setup
 

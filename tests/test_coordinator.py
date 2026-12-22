@@ -11,10 +11,15 @@ UpdateFailed bucket as a rate limit or a network blip -- retried
 forever, with no way for Home Assistant to ever prompt for a new token.
 """
 
+import aiohttp
+import pytest
 from homeassistant.config_entries import SOURCE_REAUTH
 from homeassistant.const import CONF_API_TOKEN, CONF_URL
+from homeassistant.helpers import update_coordinator
+from homeassistant.helpers.update_coordinator import UpdateFailed
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
+from custom_components.trobar import coordinator
 from custom_components.trobar.const import DOMAIN
 
 DEVICES_URL = "http://trobar.local/api/integrations/devices"
@@ -101,3 +106,62 @@ async def test_a_connection_error_does_not_start_a_reauth_flow(hass, aioclient_m
     await hass.async_block_till_done()
 
     assert not _reauth_flow_pending(hass, entry.entry_id)
+
+
+class _StandInUnreachable(UpdateFailed):
+    """Home Assistant 2026.12's UpdateFailedUnreachable, on any core: the
+    pinned and floor cores predate it, where the real name is UpdateFailed
+    itself and a test couldn't tell the two apart."""
+
+
+async def _set_up_then_fail(hass, aioclient_mock, monkeypatch, **failure):
+    monkeypatch.setattr(coordinator, "UpdateFailedUnreachable", _StandInUnreachable)
+    aioclient_mock.get(DEVICES_URL, json=[])
+    aioclient_mock.get(SERVER_URL, json=SAMPLE_SERVER_STATUS)
+    entry = _entry(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    aioclient_mock.clear_requests()
+    aioclient_mock.get(DEVICES_URL, **failure)
+    devices = entry.runtime_data.devices
+    await devices.async_refresh()
+    await hass.async_block_till_done()
+    assert not devices.last_update_success
+    return devices.last_exception
+
+
+@pytest.mark.parametrize(
+    "failure",
+    [
+        {"exc": aiohttp.ClientConnectionError()},
+        {"exc": aiohttp.ClientConnectorError(None, OSError(111, "refused"))},
+        {"exc": TimeoutError()},
+    ],
+    ids=["connection", "refused", "timeout"],
+)
+async def test_a_server_that_cannot_be_reached_is_unreachable(
+    hass, aioclient_mock, monkeypatch, failure
+):
+    err = await _set_up_then_fail(hass, aioclient_mock, monkeypatch, **failure)
+    assert type(err) is _StandInUnreachable
+    assert str(err) == "Could not reach the server"
+
+
+@pytest.mark.parametrize(
+    "failure",
+    [{"status": 500}, {"status": 502}, {"status": 429}],
+    ids=["500", "502", "429"],
+)
+async def test_a_server_that_answers_with_an_error_is_not_unreachable(
+    hass, aioclient_mock, monkeypatch, failure
+):
+    err = await _set_up_then_fail(hass, aioclient_mock, monkeypatch, **failure)
+    assert type(err) is UpdateFailed
+
+
+def test_the_unreachable_class_is_the_cores_own_or_updatefailed():
+    # 2026.12 and later: Home Assistant's class. Before: UpdateFailed, so
+    # the integration loads and logs as it did.
+    assert coordinator.UpdateFailedUnreachable is getattr(
+        update_coordinator, "UpdateFailedUnreachable", UpdateFailed
+    )

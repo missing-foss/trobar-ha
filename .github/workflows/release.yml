@@ -19,10 +19,12 @@
 # latest releases to install; with none, it uses the default branch and shows
 # the first seven characters of the last commit. A tag alone is not enough.
 #
-# NOTHING IS BUILT OR UPLOADED. What this does is prove the tag is honest, run
-# every gate a pull request runs, and open a DRAFT release for a human to
-# finish and publish. The draft is the handoff point: nothing is public until
-# a human publishes it.
+# NOTHING IS BUILT. What this does is prove the tag is honest, run every gate
+# a pull request runs, and open a DRAFT release for a human to finish and
+# publish. The draft carries two files and nothing else: the SBOM,
+# trobar-ha-<version>.cdx.json, and SHA256SUMS listing it (the handbook's
+# release convention for a release with no assets). The draft is the handoff
+# point: nothing is public until a human publishes it.
 #
 # Modelled on the server's release workflow. The version of record here is
 # manifest.json's "version", which is what Home Assistant reports for the
@@ -129,6 +131,22 @@ jobs:
           printf '\n%s\n' "$SUPPORT_LINE" >> "$notes"
           echo "--- release notes for $TAG ---"
           cat "$notes"
+      - name: SBOM and SHA256SUMS, from this tag's files
+        # The SBOM comes from this tag's own manifest.json, made here and
+        # never afterwards. Trivy is the convention's tool: a sha256-pinned
+        # download, the same version and sum as CI's, checked before use.
+        # dev/sbom.py fails closed, and so does this step, so a draft is
+        # never made without its SBOM.
+        run: |
+          set -euo pipefail
+          v=0.77.0
+          sha=c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6
+          curl -fsSL -o "$RUNNER_TEMP/trivy.tgz" "https://github.com/aquasecurity/trivy/releases/download/v${v}/trivy_${v}_Linux-64bit.tar.gz"
+          echo "${sha}  $RUNNER_TEMP/trivy.tgz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/trivy.tgz" -C "$RUNNER_TEMP" trivy
+          out="$RUNNER_TEMP/release-files"
+          python3 dev/sbom.py "$out" --trivy "$RUNNER_TEMP/trivy"
+          (cd "$out" && sha256sum -- *.cdx.json > SHA256SUMS && cat SHA256SUMS)
       - name: Create the draft release, or leave an existing one alone
         # `gh` in a run: step rather than a third-party release action: the
         # organisation's Actions policy allows GitHub-owned and
@@ -141,12 +159,14 @@ jobs:
             echo "release $TAG already exists -- leaving it alone"
           else
             gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "$TAG" --draft \
-              --notes-file "$RUNNER_TEMP/release-notes.md"
+              --notes-file "$RUNNER_TEMP/release-notes.md" \
+              "$RUNNER_TEMP"/release-files/*
           fi
           cat >> "$GITHUB_STEP_SUMMARY" <<SUMMARY
           ### $TAG -- draft release created
 
-          Tag matches manifest.json's version, and every gate passed.
+          Tag matches manifest.json's version, and every gate passed. The
+          SBOM and \`SHA256SUMS\` are attached to the draft.
 
           Nothing is published by this workflow: the draft is the handoff
           point, finished and published by a human as part of the release

@@ -85,6 +85,8 @@ way Trobar's own web UI does, which is why a token is needed at all.
 
 ## Installation
 
+<!-- ha-marketplace:exclude-start -->
+
 Trobar isn't in the Marketplace's default catalog yet, so it's added as a
 custom repository.
 
@@ -100,6 +102,8 @@ as a custom repository first. Download it, then restart Home Assistant.
 1. HACS → ⋮ → **Custom repositories**
 2. URL `https://github.com/missing-foss/trobar-ha`, category **Integration**
 3. Download, then restart Home Assistant
+
+<!-- ha-marketplace:exclude-end -->
 
 **Then, either way:** **Settings → Devices & Services → Add Integration → Trobar**, and enter
    your server's full URL, with `https://` or `http://`, and a token from **Profile → Integrations** in
@@ -120,7 +124,7 @@ as a custom repository first. Download it, then restart Home Assistant.
   but note that on 2.8.1, tokens were still mintable by any logged-in
   user, and upgrading to 2.9.0 later revokes any token that wasn't
   created by an admin (see trobar-server's own
-  [upgrade notes](https://missing-foss.github.io/trobar-server/operations/upgrading/)).
+  [upgrade notes](https://missing-foss.org/trobar-server/operations/upgrading/)).
 - Home Assistant **2026.3.1 or later** (for locally-shipped brand images —
  see `hacs.json`).
 
@@ -131,7 +135,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md).
 ## Documentation
 
 Full Trobar documentation lives on the
-[Trobar documentation site](https://missing-foss.github.io/trobar-server/).
+[Trobar documentation site](https://missing-foss.org/trobar-server/).
 
 ## Support
 
@@ -144,4 +148,4 @@ Support pays for test devices, infrastructure and Claude. Mostly, it buys a good
 `GPL-3.0-or-later` — see [LICENSE](LICENSE). Contributions are welcome
 under the same license; see [CONTRIBUTING.md](CONTRIBUTING.md).
 
-Contributing a translation? See [Translating Trobar](https://missing-foss.github.io/trobar-server/project/translations/).
+Contributing a translation? See [Translating Trobar](https://missing-foss.org/trobar-server/project/translations/).

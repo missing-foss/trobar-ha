@@ -4,7 +4,8 @@
     "Version bumps for the pins nobody would otherwise refresh: the dev requirements, the CI job container's python image and the workflow actions.",
     "Renovate opens one pull request per group, weekly, and stops; review, CI and the merge desk take it from there like any other.",
     "minimumReleaseAge is the cool-down: nothing younger than three days is proposed.",
-    "The floor core the suite also runs against (FLOOR_PYTEST_HA in the workflows) is deliberately not bumped: it tracks hacs.json's minimum, not the newest release."
+    "The floor core the suite also runs against (FLOOR_PYTEST_HA in the workflows) is deliberately not bumped: it tracks hacs.json's minimum, not the newest release.",
+    "reviewers and assignees: every pull request Renovate opens asks reviewer-bot for a review and is assigned to trobar-bot, who owns this repository and, when one arrives red, adds by hand what Renovate cannot."
   ],
   "extends": ["config:recommended"],
   "timezone": "Europe/Zurich",
@@ -14,6 +15,8 @@
   "enabledManagers": ["pip_requirements", "github-actions"],
   "pinDigests": true,
   "automerge": false,
+  "reviewers": ["reviewer-bot"],
+  "assignees": ["trobar-bot"],
   "rebaseWhen": "behind-base-branch",
   "packageRules": [
     {"matchManagers": ["pip_requirements"], "groupName": "Python dependencies"},
@@ -22,6 +25,12 @@
       "matchManagers": ["pip_requirements"],
       "matchPackageNames": ["pytest-homeassistant-custom-component"],
       "groupName": "Home Assistant test core"
+    },
+    {
+      "description": "Held below 10 while pytest-homeassistant-custom-component patches habluetooth.util.recover_adapter, which 10.0.0 removed: every test fails at setup. Remove this rule, and the pin, when the plugin stops patching it.",
+      "matchManagers": ["pip_requirements"],
+      "matchPackageNames": ["habluetooth"],
+      "allowedVersions": "<10"
     },
     {"matchManagers": ["github-actions"], "groupName": "workflow actions"},
     {

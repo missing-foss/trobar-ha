@@ -49,7 +49,10 @@ REF = re.compile(r"(?<!/)#(\d{1,4})\b")
 
 FENCE = re.compile(r"^\s*(```|~~~)")
 INLINE_CODE = re.compile(r"`[^`]*`")
-HTML_COMMENT = re.compile(r"<!--.*?-->", re.S)
+# A comment ends where a browser ends it: at "-->", at "--!>", or at once as
+# "<!-->" / "<!--->". A narrower end runs on to the next "-->" and blanks the
+# visible text in between, and a guard that blanks too much reads as a pass.
+HTML_COMMENT = re.compile(r"<!--(?:-?>|.*?--!?>)", re.S)
 # [label](#anchor) -- the link target is a heading, not an issue
 MD_ANCHOR = re.compile(r"\]\(#[^)]*\)")
 
@@ -72,8 +75,10 @@ SOURCE_EXT = {".dart", ".kt", ".kts", ".java", ".py", ".sh", ".yml", ".yaml",
 # --- HTML prose ------------------------------------------------------------
 # Each pattern below is blanked out of a page before the prose rule runs, with
 # its newlines kept so a reported line is the line in the file.
-HTML_STYLE = re.compile(r"<style\b.*?</style\s*>", re.S | re.I)
-HTML_SCRIPT = re.compile(r"(<script\b[^>]*>)(.*?)(</script\s*>)", re.S | re.I)
+# An end tag may carry anything up to its ">" (</script foo>), for the same
+# reason as the comment end above.
+HTML_STYLE = re.compile(r"<style\b.*?</style\b[^>]*>", re.S | re.I)
+HTML_SCRIPT = re.compile(r"(<script\b[^>]*>)(.*?)(</script\b[^>]*>)", re.S | re.I)
 HTML_TAG = re.compile(r"<[^>]*>", re.S)
 # Template comments ({# ... #}) are source comments, not rendered text.
 TEMPLATE_COMMENT = re.compile(r"\{#.*?#\}", re.S)

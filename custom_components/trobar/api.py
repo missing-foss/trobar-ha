@@ -76,7 +76,17 @@ class TrobarConnectionError(TrobarApiError):
     also any other non-2xx status. The issue's error mapping only asks
     for 401/404/429 to be distinguished; a 5xx is close enough to
     "couldn't reach it" from the user's side that a fourth bucket isn't
-    worth the extra UI copy."""
+    worth the extra UI copy.
+
+    `unreachable` tells the two apart where it matters, for how loudly a
+    failed poll is logged: true when no answer came (refused, unknown host,
+    TLS, timeout, a connection dropped mid-answer), false when the server
+    answered with an error status (aiohttp's ClientResponseError, which a
+    body of the wrong content type raises too)."""
+
+    def __init__(self, *args: object, unreachable: bool = True) -> None:
+        super().__init__(*args)
+        self.unreachable = unreachable
 
 
 def has_url_scheme(raw: str) -> bool:
@@ -165,7 +175,9 @@ class TrobarApiClient:
         except TrobarApiError:
             raise
         except (aiohttp.ClientError, TimeoutError) as err:
-            raise TrobarConnectionError from err
+            raise TrobarConnectionError(
+                unreachable=not isinstance(err, aiohttp.ClientResponseError)
+            ) from err
 
     async def async_get_devices(self) -> list[dict[str, Any]]:
         """Fetch the device list (trobar-server#446)."""

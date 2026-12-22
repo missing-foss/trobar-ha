@@ -41,6 +41,14 @@ from .api import (
 )
 from .const import CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL_MINUTES, DOMAIN
 
+# Home Assistant 2026.12 logs an UpdateFailedUnreachable at info, not error:
+# an offline server is an expected state, not a fault. On older cores (the
+# floor is in hacs.json) it is plain UpdateFailed, logged as before.
+try:
+    from homeassistant.helpers.update_coordinator import UpdateFailedUnreachable
+except ImportError:  # Home Assistant before 2026.12
+    UpdateFailedUnreachable = UpdateFailed  # type: ignore[misc,assignment]
+
 _ERROR_MESSAGES: dict[type[TrobarApiError], str] = {
     TrobarAuthError: "Token was rejected -- it may have been revoked",
     TrobarServerTooOldError: "Server too old for the integration API (need 2.8.0+)",
@@ -102,11 +110,14 @@ def _raise_for_api_error(err: TrobarApiError) -> None:
     """Shared by both coordinators below: TrobarAuthError becomes
     ConfigEntryAuthFailed (trobar-ha#28 -- starts the entry's reauth flow
     instead of retrying a token that can never start working again by
-    itself), everything else becomes the generic UpdateFailed. Always
-    raises; never returns."""
+    itself), a server that can't be reached becomes UpdateFailedUnreachable,
+    and everything else the generic UpdateFailed. Always raises; never
+    returns."""
     if isinstance(err, TrobarAuthError):
         raise ConfigEntryAuthFailed(_ERROR_MESSAGES[TrobarAuthError]) from err
     message = _ERROR_MESSAGES.get(type(err), str(err) or type(err).__name__)
+    if isinstance(err, TrobarConnectionError) and err.unreachable:
+        raise UpdateFailedUnreachable(message) from err
     raise UpdateFailed(message) from err
 
 

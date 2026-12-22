@@ -2,5 +2,9 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-ruff==0.17.4
+ruff==0.17.7
 pytest-homeassistant-custom-component==0.13.375
+# Pulled in by the plugin above, which doesn't pin it. Its fixtures patch
+# habluetooth.util.recover_adapter, which 10.0.0 removed: every test then
+# fails at setup.
+habluetooth==9.0.0

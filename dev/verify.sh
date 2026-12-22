@@ -128,6 +128,22 @@ else
   echo "FAIL: reuse is not installed (pipx install reuse) — the licensing check cannot run"; fail=1
 fi
 
+step "SBOM (dev/sbom.py, Trivy on the manifest's requirements)"
+# The release's SBOM is made by dev/sbom.py. Its tests run here; those that
+# need Trivy skip without one, and so does the run on the real manifest. CI
+# downloads the pinned Trivy and runs both.
+if python3 -m unittest discover -s dev -p 'test_*.py' 2>&1 | grep -E '^(Ran |OK|FAILED|FAIL:|ERROR:)'; [ "${PIPESTATUS[0]}" -eq 0 ]; then
+  if command -v trivy >/dev/null 2>&1; then
+    _sbom_out=$(mktemp -d)
+    python3 dev/sbom.py "$_sbom_out" || fail=1
+    rm -rf "$_sbom_out"
+  else
+    echo "SKIP (no trivy on the PATH: the SBOM run and its real-Trivy tests) -- CI still runs them"
+  fi
+else
+  fail=1
+fi
+
 step "vendored guards match their declared versions"
 # The guards below are copies of missing-foss/dev-guards. This recomputes each
 # one's hash and compares it to the version this repository claims, so a guard
@@ -135,6 +151,9 @@ step "vendored guards match their declared versions"
 # check rather than a silent fork. Six copies of one guard drifting, with
 # nothing reporting it, is why the canonical repository exists.
 dev/guards/verify-vendored.sh || fail=1
+
+step "GitHub workflow actions: allowed, SHA-pinned, Node.js 24"
+python3 dev/guards/check-workflow-actions.py || fail=1
 
 step "Tracker references in published prose"
 # Public docs must stand alone: an issue number that outlives the tracker it

@@ -13,6 +13,23 @@ is its tag's. Versions before 0.3.0 are in the git log.
 
 ## [Unreleased]
 
+## [0.5.1]
+
+### Added
+
+- Each release carries a software bill of materials,
+  `trobar-ha-<version>.cdx.json` (CycloneDX 1.7), and a `SHA256SUMS` file
+  listing it. The integration installs no Python packages of its own, so
+  the SBOM lists the integration alone.
+
+### Changed
+
+- On Home Assistant 2026.12 or later, a Trobar server that can't be reached
+  (down, refused, timed out) is logged at info level, as Home Assistant's own
+  "is unavailable" line, instead of as an error. A server that answers with
+  an error is still logged as an error. Older Home Assistant versions log as
+  before.
+
 ## [0.5.0]
 
 ### Added
